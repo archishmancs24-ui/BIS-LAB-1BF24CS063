@@ -1,0 +1,130 @@
+
+import numpy as np
+import random
+
+# Distance matrix between cities
+distances = np.array([
+    [0,  2,  9, 10,  7],
+    [2,  0,  6,  4,  3],
+    [9,  6,  0,  8,  5],
+    [10, 4,  8,  0,  6],
+    [7,  3,  5,  6,  0]
+])
+
+# ACO Parameters
+num_ants = 10
+iterations = 100
+
+alpha = 1       # Pheromone importance
+beta = 2        # Distance importance
+rho = 0.5       # Evaporation rate
+Q = 100         # Pheromone constant
+
+num_cities = len(distances)
+
+# Initialize pheromone matrix
+pheromone = np.ones((num_cities, num_cities))
+
+# Visibility matrix
+visibility = 1 / (distances + np.eye(num_cities))
+
+
+# Calculate total route distance
+def route_distance(route):
+    total = 0
+
+    for i in range(len(route) - 1):
+        total += distances[route[i]][route[i + 1]]
+
+    total += distances[route[-1]][route[0]]
+
+    return total
+
+
+# Construct route for one ant
+def construct_route():
+
+    start = random.randint(0, num_cities - 1)
+
+    route = [start]
+    unvisited = set(range(num_cities))
+    unvisited.remove(start)
+
+    while unvisited:
+
+        current = route[-1]
+
+        cities = list(unvisited)
+
+        probabilities = []
+
+        for city in cities:
+            probability = (
+                pheromone[current][city] ** alpha
+                * visibility[current][city] ** beta
+            )
+
+            probabilities.append(probability)
+
+        probabilities = np.array(probabilities)
+        probabilities /= probabilities.sum()
+
+        next_city = random.choices(
+            cities, weights=probabilities
+        )[0]
+
+        route.append(next_city)
+        unvisited.remove(next_city)
+
+    return route
+
+
+# Main ACO algorithm
+best_route = None
+best_distance = float('inf')
+
+for iteration in range(iterations):
+
+    all_routes = []
+
+    # Each ant constructs a route
+    for ant in range(num_ants):
+
+        route = construct_route()
+        distance = route_distance(route)
+
+        all_routes.append((route, distance))
+
+        if distance < best_distance:
+            best_distance = distance
+            best_route = route[:]
+
+    # Evaporate pheromones
+    pheromone *= (1 - rho)
+
+    # Deposit pheromones
+    for route, distance in all_routes:
+
+        deposit = Q / distance
+
+        for i in range(len(route)):
+
+            current = route[i]
+            next_city = route[(i + 1) % num_cities]
+
+            pheromone[current][next_city] += deposit
+            pheromone[next_city][current] += deposit
+
+    if iteration % 10 == 0:
+        print(
+            f"Iteration {iteration}: "
+            f"Best Distance = {best_distance}"
+        )
+
+
+# Display final result
+print("\nBest Route:")
+
+print(" -> ".join(map(str, best_route + [best_route[0]])))
+
+print("Minimum Distance:", best_distance)
