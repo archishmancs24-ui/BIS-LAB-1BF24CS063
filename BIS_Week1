@@ -1,0 +1,150 @@
+
+import random
+import math
+
+# Coordinates of cities
+cities = {
+    0: (0, 0),
+    1: (2, 6),
+    2: (5, 3),
+    3: (6, 7),
+    4: (8, 2),
+    5: (1, 4)
+}
+
+# Algorithm parameters
+POPULATION_SIZE = 100
+GENERATIONS = 500
+MUTATION_RATE = 0.02
+ELITE_SIZE = 2
+
+
+# Calculate distance between two cities
+def distance(city1, city2):
+    x1, y1 = cities[city1]
+    x2, y2 = cities[city2]
+
+    return math.sqrt((x2-x1)**2 + (y2-y1)**2)
+
+
+# Calculate total route distance
+def fitness(route):
+    total = 0
+
+    for i in range(len(route)):
+        current_city = route[i]
+        next_city = route[(i+1) % len(route)]
+
+        total += distance(current_city, next_city)
+
+    return total
+
+
+# Generate initial population
+def create_population():
+    population = []
+
+    for _ in range(POPULATION_SIZE):
+        route = list(cities.keys())
+        random.shuffle(route)
+        population.append(route)
+
+    return population
+
+
+# Tournament selection
+def selection(population):
+    tournament = random.sample(population, 5)
+
+    return min(tournament, key=fitness)
+
+
+# Ordered crossover
+def crossover(parent1, parent2):
+    size = len(parent1)
+
+    start, end = sorted(random.sample(range(size), 2))
+
+    child = [None] * size
+
+    child[start:end+1] = parent1[start:end+1]
+
+    remaining = [
+        city for city in parent2
+        if city not in child
+    ]
+
+    j = 0
+
+    for i in range(size):
+        if child[i] is None:
+            child[i] = remaining[j]
+            j += 1
+
+    return child
+
+
+# Swap mutation
+def mutation(route):
+    route = route[:]
+
+    if random.random() < MUTATION_RATE:
+        i, j = random.sample(range(len(route)), 2)
+
+        route[i], route[j] = route[j], route[i]
+
+    return route
+
+
+# Main genetic algorithm
+def genetic_algorithm():
+
+    population = create_population()
+
+    best_route = None
+    best_distance = float('inf')
+
+    for generation in range(GENERATIONS):
+
+        population.sort(key=fitness)
+
+        # Update best solution
+        if fitness(population[0]) < best_distance:
+            best_route = population[0][:]
+            best_distance = fitness(best_route)
+
+        # Elitism
+        new_population = [
+            route[:] for route in population[:ELITE_SIZE]
+        ]
+
+        # Generate next generation
+        while len(new_population) < POPULATION_SIZE:
+
+            parent1 = selection(population)
+            parent2 = selection(population)
+
+            child = crossover(parent1, parent2)
+
+            child = mutation(child)
+
+            new_population.append(child)
+
+        population = new_population
+
+        if generation % 50 == 0:
+            print(
+                f"Generation {generation}: "
+                f"Best Distance = {best_distance:.2f}"
+            )
+
+    return best_route, best_distance
+
+
+# Execute algorithm
+best_route, best_distance = genetic_algorithm()
+
+print("\nOptimal Route Found:")
+print(" -> ".join(map(str, best_route + [best_route[0]])))
+
+print("Minimum Distance:", round(best_distance, 2))
