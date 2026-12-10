@@ -1,0 +1,127 @@
+
+import random
+import numpy as np
+
+# Jobs and their processing times
+jobs = [1, 2, 3, 4, 5]
+
+processing_time = {
+    1: 6,
+    2: 2,
+    3: 8,
+    4: 3,
+    5: 5
+}
+
+# Job priorities (weights)
+weights = {
+    1: 3,
+    2: 5,
+    3: 2,
+    4: 4,
+    5: 1
+}
+
+# Cuckoo Search parameters
+NESTS = 20
+ITERATIONS = 100
+PA = 0.25
+
+
+# Calculate scheduling cost
+def fitness(sequence):
+
+    completion_time = 0
+    total_cost = 0
+
+    for job in sequence:
+
+        completion_time += processing_time[job]
+
+        total_cost += (
+            weights[job] * completion_time
+        )
+
+    return total_cost
+
+
+# Generate random job sequence
+def create_solution():
+
+    solution = jobs.copy()
+    random.shuffle(solution)
+
+    return solution
+
+
+# Lévy flight-inspired mutation
+def levy_flight(solution):
+
+    new_solution = solution.copy()
+
+    i, j = random.sample(range(len(solution)), 2)
+
+    # Swap two randomly selected jobs
+    new_solution[i], new_solution[j] = (
+        new_solution[j],
+        new_solution[i]
+    )
+
+    return new_solution
+
+
+# Initialize nests
+nests = [create_solution() for _ in range(NESTS)]
+
+# Find initial best solution
+best_solution = min(nests, key=fitness)
+best_cost = fitness(best_solution)
+
+
+# Main Cuckoo Search Algorithm
+for iteration in range(ITERATIONS):
+
+    for i in range(NESTS):
+
+        # Generate new solution
+        new_solution = levy_flight(nests[i])
+
+        new_cost = fitness(new_solution)
+
+        # Select a random nest
+        j = random.randint(0, NESTS - 1)
+
+        # Replace if new solution is better
+        if new_cost < fitness(nests[j]):
+            nests[j] = new_solution
+
+    # Abandon a fraction of poor nests
+    num_abandon = int(PA * NESTS)
+
+    nests.sort(key=fitness)
+
+    for i in range(NESTS - num_abandon, NESTS):
+        nests[i] = create_solution()
+
+    # Update best solution
+    current_best = min(nests, key=fitness)
+
+    if fitness(current_best) < best_cost:
+
+        best_solution = current_best.copy()
+        best_cost = fitness(best_solution)
+
+    if iteration % 10 == 0:
+
+        print(
+            f"Iteration {iteration}: "
+            f"Best Cost = {best_cost}"
+        )
+
+
+# Display results
+print("\nOptimal Job Sequence:")
+
+print(" -> ".join("J" + str(j) for j in best_solution))
+
+print("Minimum Weighted Completion Time:", best_cost)
