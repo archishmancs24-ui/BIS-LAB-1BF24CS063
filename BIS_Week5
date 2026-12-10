@@ -1,0 +1,122 @@
+
+import random
+
+# Network topology (undirected graph)
+graph = {
+    'A': {'B': 4, 'C': 2},
+    'B': {'A': 4, 'C': 1, 'D': 5},
+    'C': {'A': 2, 'B': 1, 'D': 8, 'E': 10},
+    'D': {'B': 5, 'C': 8, 'E': 2},
+    'E': {'C': 10, 'D': 2}
+}
+
+source = 'A'
+destination = 'E'
+
+# GWO parameters
+WOLVES = 20
+ITERATIONS = 100
+
+
+# Calculate route cost
+def fitness(route):
+
+    cost = 0
+
+    for i in range(len(route) - 1):
+
+        current = route[i]
+        next_node = route[i + 1]
+
+        if next_node not in graph[current]:
+            return float('inf')
+
+        cost += graph[current][next_node]
+
+    if route[-1] != destination:
+        return float('inf')
+
+    return cost
+
+
+# Generate a valid random route
+def create_route():
+
+    route = [source]
+    current = source
+    visited = {source}
+
+    while current != destination:
+
+        possible = [
+            node for node in graph[current]
+            if node not in visited
+        ]
+
+        if not possible:
+            return create_route()
+
+        current = random.choice(possible)
+        route.append(current)
+        visited.add(current)
+
+    return route
+
+
+# Generate a modified route
+def update_route(route):
+
+    # Generate a new candidate route
+    new_route = create_route()
+
+    # Occasionally retain the existing route
+    if random.random() < 0.5:
+        return route[:]
+
+    return new_route
+
+
+# Initialize wolf population
+wolves = [create_route() for _ in range(WOLVES)]
+
+alpha = None
+beta = None
+delta = None
+
+for iteration in range(ITERATIONS):
+
+    # Sort wolves by fitness
+    wolves.sort(key=fitness)
+
+    alpha = wolves[0]
+    beta = wolves[1]
+    delta = wolves[2]
+
+    new_wolves = [alpha[:], beta[:], delta[:]]
+
+    # Update remaining wolves
+    while len(new_wolves) < WOLVES:
+
+        wolf = random.choice(wolves)
+
+        new_wolf = update_route(wolf)
+
+        new_wolves.append(new_wolf)
+
+    wolves = new_wolves
+
+    if iteration % 10 == 0:
+        print(
+            f"Iteration {iteration}: "
+            f"Best Cost = {fitness(alpha)}"
+        )
+
+# Final result
+wolves.sort(key=fitness)
+
+best_route = wolves[0]
+
+print("\nOptimal Network Route:")
+print(" -> ".join(best_route))
+
+print("Minimum Network Cost:", fitness(best_route))
